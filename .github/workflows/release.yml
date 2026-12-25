@@ -1,0 +1,177 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release (e.g. 0.1.1)
+        required: true
+        type: string
+      snapshot:
+        description: Build a snapshot without tagging or publishing
+        type: boolean
+      chocolatey_only:
+        description: Push the existing release's Chocolatey package
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: release-${{ inputs.snapshot && format('snapshot-{0}', github.ref) || 'publish' }}
+  cancel-in-progress: ${{ inputs.snapshot == true }}
+
+jobs:
+  prepare:
+    if: ${{ !inputs.chocolatey_only }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      checks: read
+    outputs:
+      skip: ${{ steps.release.outputs.skip }}
+      version: ${{ steps.release.outputs.version }}
+      sha: ${{ steps.tag.outputs.sha || steps.release.outputs.sha }}
+    steps:
+      - uses: Sn0wo2/actions/release-prepare@v1
+        id: release
+        with:
+          version: ${{ inputs.version || github.ref_name }}
+          snapshot: ${{ inputs.snapshot }}
+
+      - uses: Sn0wo2/actions/reuse-ci@v1
+        id: ci
+        if: github.event_name == 'push' && steps.release.outputs.skip != 'true'
+        timeout-minutes: 15
+
+      - uses: actions/setup-dotnet@v6
+        if: &check steps.release.outputs.skip != 'true' && steps.ci.outputs.reused != 'true'
+        with:
+          dotnet-version: 11.x
+
+      - name: Check the release candidate
+        if: *check
+        run: |
+          dotnet format --verify-no-changes
+          dotnet test -c Release
+
+      - uses: Sn0wo2/actions/release-tag@v1
+        id: tag
+        if: ${{ !inputs.snapshot && steps.release.outputs.skip != 'true' }}
+        with:
+          version: ${{ steps.release.outputs.version }}
+
+  nuget:
+    needs: prepare
+    if: ${{ !inputs.snapshot && needs.prepare.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - &checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - &setup_dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.x
+
+      - run: dotnet pack src/CSharpTemplate -c Release -p:Version="$VERSION" -o "$RUNNER_TEMP/nupkg"
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+
+      - uses: NuGet/login@v1
+        id: login
+        continue-on-error: true
+        with:
+          user: ${{ vars.NUGET_USER || github.repository_owner }}
+
+      - run: dotnet nuget push "$RUNNER_TEMP"/nupkg/*.nupkg --source https://api.nuget.org/v3/index.json --skip-duplicate --api-key "$NUGET_API_KEY"
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY || secrets.NUGET_API_KEY }}
+
+  snapshot:
+    needs: prepare
+    if: inputs.snapshot
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+
+      - *setup_dotnet
+
+      - uses: Sn0wo2/actions/goreleaser-setup@v1
+
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          args: release --clean --snapshot
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: v${{ needs.prepare.outputs.version }}
+
+      - uses: Sn0wo2/actions/podman@v1
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: release-snapshot
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.nupkg
+            dist/winget/manifests/**/*.yaml
+            dist/scoop/bucket/*.json
+            dist/*checksums.txt
+            dist/artifacts.json
+            dist/metadata.json
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+  release:
+    needs: [prepare, nuget]
+    if: ${{ !inputs.snapshot && needs.prepare.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - *checkout
+
+      - *setup_dotnet
+
+      - uses: Sn0wo2/actions/goreleaser-setup@v1
+        with:
+          login: true
+
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: v${{ needs.prepare.outputs.version }}
+          SCOOP_TOKEN: ${{ secrets.SCOOP_TOKEN }}
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+
+      - uses: Sn0wo2/actions/podman@v1
+        with:
+          push: true
+
+  chocolatey:
+    if: ${{ inputs.chocolatey_only && !inputs.snapshot }}
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: Sn0wo2/actions/chocolatey-push@v1
+        with:
+          version: ${{ inputs.version }}
+          api-key: ${{ secrets.CHOCOLATEY_API_KEY }}

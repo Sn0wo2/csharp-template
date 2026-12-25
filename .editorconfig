@@ -1,0 +1,8 @@
+root = true
+
+[*.cs]
+indent_size = 4
+insert_final_newline = true
+
+[*.{xml,csproj,fsproj,vbproj,proj,slnx,props,targets,config,nuspec,json}]
+indent_size = 2

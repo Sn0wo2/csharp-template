@@ -1,0 +1,5 @@
+name: csharp-template
+
+services:
+  app:
+    image: ghcr.io/sn0wo2/csharp-template:${TAG:-latest}
