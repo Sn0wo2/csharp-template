@@ -27,12 +27,17 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 11.x
+          skip-lts-prepass: true
+          cache: true
+          cache-dependency-path: |
+            global.json
+            Directory.Build.props
+            **/*.csproj
 
       - name: Apply lint fixes
         id: lint
         continue-on-error: true
-        run: dotnet format
+        run: dotnet restore && dotnet format --no-restore
 
       - name: Save lint fixes
         uses: Sn0wo2/actions/lint-fixes@v1
@@ -41,9 +46,13 @@ jobs:
         with:
           outcome: ${{ steps.lint.outcome }}
 
-      - run: dotnet build -c Release
+      - run: dotnet test -c Release --no-restore
 
-      - run: dotnet test -c Release
+      - run: dotnet publish src/CSharpTemplate -c Release --no-build -o build
+
+      - uses: Sn0wo2/actions/build-artifact@v1
+        with:
+          files: build
 
   autofix:
     name: Autofix

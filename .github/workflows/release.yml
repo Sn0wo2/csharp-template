@@ -47,14 +47,20 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         if: &check steps.release.outputs.skip != 'true' && steps.ci.outputs.reused != 'true'
-        with:
-          dotnet-version: 11.x
+        with: &dotnet
+          skip-lts-prepass: true
+          cache: true
+          cache-dependency-path: |
+            global.json
+            Directory.Build.props
+            **/*.csproj
 
       - name: Check the release candidate
         if: *check
         run: |
-          dotnet format --verify-no-changes
-          dotnet test -c Release
+          dotnet restore
+          dotnet format --no-restore --verify-no-changes
+          dotnet test -c Release --no-restore
 
       - uses: Sn0wo2/actions/release-tag@v1
         id: tag
@@ -79,8 +85,7 @@ jobs:
 
       - &setup_dotnet
         uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 11.x
+        with: *dotnet
 
       - run: dotnet pack src/CSharpTemplate -c Release -p:Version="$VERSION" -o "$RUNNER_TEMP/nupkg"
         env:
@@ -132,7 +137,7 @@ jobs:
             dist/artifacts.json
             dist/metadata.json
           compression-level: 0
-          retention-days: 7
+          retention-days: 3
           if-no-files-found: error
 
   release:

@@ -24,7 +24,7 @@ const result = spawnSync(
 		"--self-contained",
 		"-p:PublishSingleFile=true",
 		"-p:PublishTrimmed=true",
-		"-p:DebugType=none",
+		"-p:DebugType=embedded",
 		"-o",
 		`${prefix}/bin`,
 		"--artifacts-path",
