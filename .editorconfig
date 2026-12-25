@@ -1,8 +1,10 @@
 root = true
 
-[*.cs]
-indent_size = 4
+[*]
+indent_style = tab
+tab_width = 4
 insert_final_newline = true
 
-[*.{xml,csproj,fsproj,vbproj,proj,slnx,props,targets,config,nuspec,json}]
+[*.{yml,yaml}]
+indent_style = space
 indent_size = 2

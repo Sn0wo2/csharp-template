@@ -2,13 +2,13 @@ namespace CSharpTemplate;
 
 public static class Program
 {
-    public static string Greeting()
-    {
-        return "Hello, world!";
-    }
+	public static string Greeting()
+	{
+		return "Hello, world!";
+	}
 
-    private static void Main()
-    {
-        Console.WriteLine(Greeting());
-    }
+	private static void Main()
+	{
+		Console.WriteLine(Greeting());
+	}
 }

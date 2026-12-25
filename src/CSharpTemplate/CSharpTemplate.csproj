@@ -1,16 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <AssemblyName>csharp-template</AssemblyName>
-    <RootNamespace>CSharpTemplate</RootNamespace>
-    <InvariantGlobalization>true</InvariantGlobalization>
-    <PackAsTool>true</PackAsTool>
-    <Description>A C# project template</Description>
-    <Authors>Sn0wo2</Authors>
-    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/Sn0wo2/csharp-template</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/Sn0wo2/csharp-template</RepositoryUrl>
-  </PropertyGroup>
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<AssemblyName>csharp-template</AssemblyName>
+		<RootNamespace>CSharpTemplate</RootNamespace>
+		<InvariantGlobalization>true</InvariantGlobalization>
+		<PackAsTool>true</PackAsTool>
+		<Description>A C# project template</Description>
+		<Authors>Sn0wo2</Authors>
+		<PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+		<PackageProjectUrl>https://github.com/Sn0wo2/csharp-template</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/Sn0wo2/csharp-template</RepositoryUrl>
+	</PropertyGroup>
 
 </Project>
