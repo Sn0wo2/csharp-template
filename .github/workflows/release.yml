@@ -24,8 +24,9 @@ concurrency:
 
 jobs:
   prepare:
+    name: Prepare
     if: ${{ !inputs.chocolatey_only }}
-    runs-on: ubuntu-latest
+    runs-on: &linux ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: write
       actions: read
@@ -70,9 +71,10 @@ jobs:
           version: ${{ steps.release.outputs.version }}
 
   nuget:
+    name: NuGet
     needs: prepare
     if: ${{ !inputs.snapshot && needs.prepare.outputs.skip != 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: *linux
     permissions:
       contents: read
       id-token: write
@@ -103,9 +105,10 @@ jobs:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY || secrets.NUGET_API_KEY }}
 
   snapshot:
+    name: Snapshot
     needs: prepare
     if: inputs.snapshot
-    runs-on: ubuntu-latest
+    runs-on: *linux
     permissions:
       contents: read
     steps:
@@ -118,9 +121,10 @@ jobs:
           version: ${{ needs.prepare.outputs.version }}
 
   release:
+    name: Release
     needs: [prepare, nuget]
     if: ${{ !inputs.snapshot && needs.prepare.outputs.skip != 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: *linux
     permissions:
       contents: write
       packages: write
@@ -138,8 +142,9 @@ jobs:
           chocolatey-api-key: ${{ secrets.CHOCOLATEY_API_KEY }}
 
   chocolatey:
+    name: Chocolatey
     if: ${{ inputs.chocolatey_only && !inputs.snapshot }}
-    runs-on: windows-latest
+    runs-on: *linux
     permissions:
       contents: read
     steps:
